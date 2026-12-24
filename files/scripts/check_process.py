@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ LIMITS = {"CLAUDE.md": 100, "AGENTS.md": 20, "docs/status.md": 60, "docs/spec.md
 CARD_LIMIT = 15
 PENDING_LIMIT = 10
 UNSEEN_LIMIT = 3
+RECORD = re.compile(r"reviewer.*?审到\s*`?([0-9a-f]{7,40})`?.*?必须改\s*(\d+)")
 STATES = {"未开始", "进行中", "待验收", "已完成", "已撤销"}
 
 
@@ -31,6 +33,38 @@ def section(body: str, title: str) -> list[str]:
     body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
     match = re.search(rf"^## {re.escape(title)}[^\n]*\n(.*?)(?=^## |\Z)", body, re.S | re.M)
     return [line for line in match.group(1).splitlines() if line.strip()] if match else []
+
+
+def commit_missing(sha: str) -> bool:
+    """完整克隆里找不到这个提交时为真；浅克隆（多数 CI）里无法判断，返回假。"""
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+
+    shallow = git("rev-parse", "--is-shallow-repository")
+    if shallow.returncode != 0 or shallow.stdout.strip() != "false":
+        return False
+    return git("cat-file", "-e", f"{sha}^{{commit}}").returncode != 0
+
+
+def review_problem(card: list[str]) -> str | None:
+    """碰到高风险项的切片必须有审查记录（docs/workflow.md §1）。"""
+
+    def field(name: str) -> str:
+        return next((x.split("：", 1)[1].strip() for x in card if x.startswith(f"- {name}：")), "")
+
+    risk, record = field("高风险项"), RECORD.search(field("审查"))
+    if not risk or risk.startswith("（"):
+        return "状态卡没填「高风险项」"
+    if risk.rstrip("。") == "无":
+        return None
+    if not record:
+        return "有高风险项，但「审查」不是「reviewer，审到 <提交号>，必须改 0」的格式"
+    if int(record.group(2)) != 0:
+        return f"审查还有 {record.group(2)} 条必须改"
+    if commit_missing(record.group(1)):
+        return f"审查记录里的提交 {record.group(1)} 不存在"
+    return None
 
 
 def main() -> int:
@@ -68,6 +102,8 @@ def main() -> int:
             problems.append(f"{sid} 没有状态卡")
         elif len(card) > CARD_LIMIT:
             problems.append(f"{sid} 状态卡有 {len(card)} 行，上限 {CARD_LIMIT}")
+        if state in {"待验收", "已完成"} and (problem := review_problem(card)):
+            problems.append(f"{sid} {problem}")
 
     pending = len(re.findall(r"^\|\s*\d+\s*\|", text("docs/decisions.md"), re.M))
     if pending > PENDING_LIMIT:

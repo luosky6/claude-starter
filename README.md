@@ -38,7 +38,7 @@ git -C ~/.claude/skills/new-project pull
 | `.claude/agents/` | 实现、审查、跑检查三个角色 |
 | `.claude/skills/` | 上面四条指令 |
 | `.claude/settings.json`、`.claude/hooks/` | 会话开始时报告仓库和 CI 状态；拦截常见的强制推送和读 `.env` |
-| `scripts/check_process.py` | 文档过长、状态矛盾时失败；待复核、待验收积压时提醒 |
+| `scripts/check_process.py` | 文档过长、状态矛盾、高风险切片没有审查记录时失败；待复核、待验收积压时提醒 |
 
 ## 设计原则
 
@@ -52,5 +52,6 @@ git -C ~/.claude/skills/new-project pull
 ## 局限
 
 - 强制推送的拦截只覆盖常见写法，重要分支还要在 GitHub 上开分支保护。
+- 审查检查只能看有没有记录，不能证明真的审过。
 - `reviewer` 和 `runner` 的"只读"靠提示词约束，它们有 Bash 权限。
 - "10 条""3 个"这些上限是估的，可以在 `scripts/check_process.py` 里改。
