@@ -67,6 +67,14 @@ def review_problem(card: list[str]) -> str | None:
     return None
 
 
+def ui_problem(card: list[str]) -> str | None:
+    """有界面改动的切片必须先定稿（docs/ui.md）。"""
+    ui = next((x.split("：", 1)[1].strip() for x in card if x.startswith("- 界面：")), "")
+    if ui.rstrip("。") == "无" or re.match(r"已定稿\s*\d{4}-\d{2}-\d{2}", ui):
+        return None
+    return "「界面」没写「无」或「已定稿 YYYY-MM-DD」"
+
+
 def main() -> int:
     problems: list[str] = []
     reminders: list[str] = []
@@ -102,8 +110,16 @@ def main() -> int:
             problems.append(f"{sid} 没有状态卡")
         elif len(card) > CARD_LIMIT:
             problems.append(f"{sid} 状态卡有 {len(card)} 行，上限 {CARD_LIMIT}")
+        ui = ui_problem(card)
+        if ui and state in {"待验收", "已完成"}:
+            problems.append(f"{sid} {ui}")
+        elif ui and state == "进行中":
+            reminders.append(f"{sid} 界面还没定稿：先不写前端")
         if state in {"待验收", "已完成"} and (problem := review_problem(card)):
             problems.append(f"{sid} {problem}")
+
+    if road.get("S1") in {"待验收", "已完成"} and "S1 接上" in re.sub(r"<!--.*?-->", "", text("CLAUDE.md"), flags=re.S):
+        problems.append("S1 已做完，但 CLAUDE.md 里还有写着「S1 接上」的检查没接")
 
     pending = len(re.findall(r"^\|\s*\d+\s*\|", text("docs/decisions.md"), re.M))
     if pending > PENDING_LIMIT:

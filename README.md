@@ -35,16 +35,18 @@ git -C ~/.claude/skills/new-project pull
 | `docs/workflow.md` | 分级、切片流程、派工、交接、并行 |
 | `docs/spec.md`、`docs/status.md`、`docs/decisions.md` | 范围和路线、当前状态、待复核的默认值 |
 | `docs/templates/` | 切片和 ADR 模板 |
+| `docs/ui.md`、`docs/release.md`、`docs/architecture.md` | 按需生成：有界面、要部署、模块多时才有 |
 | `.claude/agents/` | 实现、审查、跑检查三个角色 |
 | `.claude/skills/` | 上面四条指令 |
 | `.claude/settings.json`、`.claude/hooks/` | 会话开始时报告仓库和 CI 状态；拦截常见的强制推送和读 `.env` |
-| `scripts/check_process.py` | 文档过长、状态矛盾、高风险切片没有审查记录时失败；待复核、待验收积压时提醒 |
+| `scripts/check_process.py` | 文档过长、状态矛盾、高风险切片没有审查记录、界面没定稿、S1 的检查没接上时失败；待复核、待验收积压时提醒 |
 
 ## 设计原则
 
 - 改动多大，流程就多重。小改动不写文档。
 - 重要的规则要有自动检查，只写在文档里的容易被忽略。
 - 一件事只写在一处。`CLAUDE.md` 只放长期有效的规则。
+- 界面先定稿，再写前端。
 - CI 全绿才算做完，用户看过才算完成。
 - 高风险改动（钱、权限、并发、删除数据、迁移、对外发送）必须独立审查。
 - 一个会话做一个切片，交接靠文件。
